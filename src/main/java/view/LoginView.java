@@ -1,11 +1,26 @@
 package view;
 
-import DAO.UserDAO;
-import com.formdev.flatlaf.FlatLightLaf;
-import javax.swing.*;
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.EventQueue;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import javax.swing.UIManager;
+
+import com.formdev.flatlaf.FlatLightLaf;
+
+import DAO.UserDAO;
 
 public class LoginView extends JFrame {
     private JTextField txtUsername;
@@ -77,9 +92,9 @@ public class LoginView extends JFrame {
             }
         });
 
-        btnRegister.addActionListener(e -> {
-            JOptionPane.showMessageDialog(this, "Chức năng Đăng ký sẽ được Nhóm 18 cập nhật vào ngày mai!");
-        });
+      btnRegister.addActionListener(e -> {
+    new RegisterView().setVisible(true);
+});
     }
 
     private void performLogin() {

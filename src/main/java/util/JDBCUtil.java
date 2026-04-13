@@ -8,7 +8,7 @@ public class JDBCUtil {
         Connection c = null;
         try {
             Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
-            String url = "jdbc:sqlserver://localhost:1433;databaseName=QuanLyChiTieu_Nhom18;user=sa;password=123;encrypt=false;trustServerCertificate=true";
+           String url = "jdbc:sqlserver://127.0.0.1;databaseName=QuanLyChiTieu_Nhom18;user=sa;password=123;encrypt=true;trustServerCertificate=true";
 
             c = DriverManager.getConnection(url);
         } catch (Exception e) {

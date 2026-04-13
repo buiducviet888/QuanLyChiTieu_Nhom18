@@ -440,7 +440,7 @@ public class SpendingPanel extends JPanel {
                     String tenDM = selectedText.substring(selectedText.indexOf(" ") + 1);
                     int idDM = giaoDichDAO.getIdDanhMucByName(tenDM);
                     double money = Double.parseDouble(txtMoney.getText().trim());
-                    giaoDichDAO.insertDanhMucTong(1, idDM, money, currentMonth, currentYear);
+                    giaoDichDAO.insertDanhMucTong(UserSession.currentUser.getUserId(), idDM, money, currentMonth, currentYear);
                     refreshSidePanel();
                     JOptionPane.showMessageDialog(this, "Đã thêm hạn mức: " + money + "đ cho " + tenDM);
                 } catch (Exception ex) {

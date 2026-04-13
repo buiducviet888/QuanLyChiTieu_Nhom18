@@ -2,74 +2,122 @@ package DAO;
 
 import model.User;
 import util.JDBCUtil;
-import java.sql.*;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 
 public class UserDAO {
 
     public User checkLogin(String username, String password) {
-        User user = null;
-        Connection con = null;
-        try {
-            con = JDBCUtil.getConnection();
-            // Truy vấn lấy toàn bộ thông tin người dùng dựa trên username và password
-            String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
+        String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
 
-            PreparedStatement st = con.prepareStatement(sql);
-            st.setString(1, username);
-            st.setString(2, password);
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return null;
+            }
 
-            ResultSet rs = st.executeQuery();
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, username);
+                st.setString(2, password);
 
-            if (rs.next()) {
-                // Khởi tạo đối tượng User với ĐẦY ĐỦ 7 tham số để khớp với model
-                user = new User(
-                        rs.getInt("user_id"),
-                        rs.getString("username"),
-                        rs.getString("password"),
-                        rs.getString("email"),
-                        rs.getString("phone"),
-                        rs.getString("ho_ten"), // Thêm họ tên từ SQL
-                        rs.getTimestamp("created_at")
-                );
+                try (ResultSet rs = st.executeQuery()) {
+                    if (rs.next()) {
+                        return mapUser(rs);
+                    }
+                }
             }
         } catch (SQLException e) {
-            System.err.println("❌ Lỗi truy vấn Đăng nhập: " + e.getMessage());
-        } finally {
-            JDBCUtil.closeConnection(con);
+            System.err.println("Loi truy van dang nhap: " + e.getMessage());
         }
-        return user;
+
+        return null;
     }
 
-    // 2. Lấy danh sách tất cả người dùng
     public ArrayList<User> selectAll() {
-        ArrayList<User> ketQua = new ArrayList<User>();
-        Connection con = null;
-        try {
-            con = JDBCUtil.getConnection();
-            String sql = "SELECT * FROM users";
-            PreparedStatement st = con.prepareStatement(sql);
-            ResultSet rs = st.executeQuery();
+        ArrayList<User> ketQua = new ArrayList<>();
+        String sql = "SELECT * FROM users";
 
-            while (rs.next()) {
-                // Khởi tạo User với đầy đủ tham số để không bị lỗi Constructor
-                User u = new User(
-                        rs.getInt("user_id"),
-                        rs.getString("username"),
-                        rs.getString("password"),
-                        rs.getString("email"),
-                        rs.getString("phone"),
-                        rs.getString("ho_ten"), // Bổ sung để khớp model mới
-                        rs.getTimestamp("created_at")
-                );
-                ketQua.add(u);
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return ketQua;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql);
+                 ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    ketQua.add(mapUser(rs));
+                }
             }
         } catch (SQLException e) {
-            System.err.println("❌ Lỗi lấy danh sách User: " + e.getMessage());
+            System.err.println("Loi lay danh sach user: " + e.getMessage());
             e.printStackTrace();
-        } finally {
-            JDBCUtil.closeConnection(con);
         }
+
         return ketQua;
+    }
+
+    public boolean isUsernameExists(String username) {
+        String sql = "SELECT COUNT(*) FROM users WHERE username = ?";
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return false;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, username);
+
+                try (ResultSet rs = st.executeQuery()) {
+                    return rs.next() && rs.getInt(1) > 0;
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi kiem tra username: " + e.getMessage());
+        }
+
+        return false;
+    }
+
+    public boolean register(String username, String password) {
+        return register(username, password, null, null, null);
+    }
+
+    public boolean register(String username, String password, String email, String phone, String hoTen) {
+        String sql = "INSERT INTO users (username, password, email, phone, ho_ten, created_at) VALUES (?, ?, ?, ?, ?, GETDATE())";
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return false;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, username);
+                st.setString(2, password);
+                st.setString(3, email);
+                st.setString(4, phone);
+                st.setString(5, hoTen);
+
+                return st.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi dang ky tai khoan: " + e.getMessage());
+        }
+
+        return false;
+    }
+
+    private User mapUser(ResultSet rs) throws SQLException {
+        return new User(
+                rs.getInt("user_id"),
+                rs.getString("username"),
+                rs.getString("password"),
+                rs.getString("email"),
+                rs.getString("phone"),
+                rs.getString("ho_ten"),
+                rs.getTimestamp("created_at")
+        );
     }
 }

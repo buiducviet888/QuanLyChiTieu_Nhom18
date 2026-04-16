@@ -70,18 +70,18 @@ public class GiaoDichDAO {
         return list;
     }
 
-    //  Lấy hạn mức theo Tháng và Năm
     public List<Object[]> getDanhSachHanMuc(int thang, int nam) {
         List<Object[]> list = new ArrayList<>();
         int userId = getCurrentUserId();
         if (userId <= 0) return list;
-        String sql = "SELECT d.ten_danhmuc, d.icon, " +
-                "ISNULL((SELECT SUM(so_tien) FROM giao_dich WHERE id_danhmuc = d.id_danhmuc AND user_id = ? " +
-                "AND MONTH(ngay_qd) = ? AND YEAR(ngay_qd) = ?), 0) as da_dung, " +
-                "ISNULL(h.so_tien_hanmuc, 0) as han_muc " +
-                "FROM danh_muc d " +
-                "LEFT JOIN han_muc_chi_tiet h ON d.id_danhmuc = h.id_danhmuc AND h.user_id = ? " +
-                "WHERE d.loai_danhmuc = N'Chi' " +
+
+
+        String sql = "SELECT d.ten_danhmuc, d.icon, h.so_tien_hanmuc as han_muc, " +
+                "ISNULL((SELECT SUM(g.so_tien) FROM giao_dich g WHERE g.id_danhmuc = d.id_danhmuc " +
+                "AND g.user_id = ? AND MONTH(g.ngay_qd) = ? AND YEAR(g.ngay_qd) = ?), 0) as da_dung " +
+                "FROM han_muc_chi_tiet h " +
+                "JOIN danh_muc d ON h.id_danhmuc = d.id_danhmuc " +
+                "WHERE h.user_id = ? AND h.thang = ? AND h.nam = ? AND h.so_tien_hanmuc > 0 " +
                 "ORDER BY da_dung DESC";
 
         try (Connection conn = JDBCUtil.getConnection();
@@ -90,24 +90,48 @@ public class GiaoDichDAO {
             ps.setInt(2, thang);
             ps.setInt(3, nam);
             ps.setInt(4, userId);
+            ps.setInt(5, thang);
+            ps.setInt(6, nam);
+
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 double daDung = rs.getDouble("da_dung");
                 double hanMuc = rs.getDouble("han_muc");
+                int phanTram = (int) ((daDung / hanMuc) * 100);
 
-                if (hanMuc > 0 || daDung > 0) {
-                    int phanTram = (hanMuc > 0) ? (int) ((daDung / hanMuc) * 100) : 0;
-                    list.add(new Object[]{
-                            rs.getString("ten_danhmuc"),
-                            rs.getString("icon"),
-                            daDung,
-                            hanMuc,
-                            phanTram
-                    });
-                }
+                list.add(new Object[]{
+                        rs.getString("ten_danhmuc"),
+                        rs.getString("icon"),
+                        daDung,
+                        hanMuc,
+                        phanTram
+                });
             }
         } catch (SQLException e) {
-            System.err.println("??? L???i DAO (H???n m???c): " + e.getMessage());
+            e.printStackTrace();
+        }
+        return list;
+    }
+    public List<String[]> getDanhMucTheoHanMucThucTe(int thang, int nam) {
+        List<String[]> list = new ArrayList<>();
+        int userId = getCurrentUserId();
+        if (userId <= 0) return list;
+
+        String sql = "SELECT d.ten_danhmuc, d.icon FROM han_muc_chi_tiet h " +
+                "JOIN danh_muc d ON h.id_danhmuc = d.id_danhmuc " +
+                "WHERE h.user_id = ? AND h.thang = ? AND h.nam = ? AND h.so_tien_hanmuc > 0";
+
+        try (Connection conn = JDBCUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, thang);
+            ps.setInt(3, nam);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(new String[]{rs.getString("ten_danhmuc"), rs.getString("icon")});
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
         return list;
     }
@@ -282,7 +306,53 @@ public class GiaoDichDAO {
         } catch (Exception e) { e.printStackTrace(); }
         return list;
     }
+    public List<String[]> getTatCaDanhMucThu() {
+        List<String[]> list = new ArrayList<>();
+        String sql = "SELECT ten_danhmuc, icon FROM danh_muc WHERE loai_danhmuc = N'Thu'";
+        try (Connection conn = util.JDBCUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(new String[]{rs.getString("ten_danhmuc"), rs.getString("icon")});
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return list;
+    }
+    public boolean copyHanMucThangTruoc(int thangHT, int namHT) {
+        int userId = util.UserSession.currentUser.getUserId();
+        if (userId <= 0) return false;
 
+        int tTruoc = (thangHT == 1) ? 12 : thangHT - 1;
+        int nTruoc = (thangHT == 1) ? namHT - 1 : namHT;
+
+
+        String sql = "INSERT INTO han_muc_chi_tiet (user_id, id_danhmuc, so_tien_hanmuc, thang, nam) " +
+                "SELECT user_id, id_danhmuc, so_tien_hanmuc, ?, ? " +
+                "FROM han_muc_chi_tiet " +
+                "WHERE user_id = ? AND thang = ? AND nam = ? " +
+                "AND id_danhmuc NOT IN ( " +
+                "    SELECT id_danhmuc FROM han_muc_chi_tiet " +
+                "    WHERE user_id = ? AND thang = ? AND nam = ? " +
+                ")";
+
+        try (java.sql.Connection conn = util.JDBCUtil.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, thangHT);
+            ps.setInt(2, namHT);
+            ps.setInt(3, userId);
+            ps.setInt(4, tTruoc);
+            ps.setInt(5, nTruoc);
+            ps.setInt(6, userId);
+            ps.setInt(7, thangHT);
+            ps.setInt(8, namHT);
+
+            return ps.executeUpdate() > 0;
+        } catch (java.sql.SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
     //  tính tổng tất cả các khoản thu từ trước đến nay
     public double getTongSoDuThucTe() {
         double tongThu = 0;
@@ -552,7 +622,7 @@ public class GiaoDichDAO {
 
                 try (ResultSet rs = psCheck.executeQuery()) {
                     if (!rs.next() || rs.getDouble("so_tien_hanmuc") <= 0) {
-                        System.out.println("⚠️ Việt ơi, mục Chi này chưa có hạn mức!");
+                        System.out.println("⚠️  mục Chi này chưa có hạn mức!");
                         return false;
                     }
                 }
@@ -580,22 +650,29 @@ public class GiaoDichDAO {
     }
 
     // xóa mục tiêu
-    public void deleteMucTieu(int idMT) {
+    public boolean deleteMucTieu(int idMT) {
         String sql1 = "DELETE FROM lich_su_muc_tieu WHERE id_muctieu = ?";
         String sql2 = "DELETE FROM muc_tieu WHERE id_muctieu = ?";
-        try (Connection conn = util.JDBCUtil.getConnection()) {
+        try (java.sql.Connection conn = util.JDBCUtil.getConnection()) {
             conn.setAutoCommit(false);
-            try (PreparedStatement ps1 = conn.prepareStatement(sql1);
-                 PreparedStatement ps2 = conn.prepareStatement(sql2)) {
+            try (java.sql.PreparedStatement ps1 = conn.prepareStatement(sql1);
+                 java.sql.PreparedStatement ps2 = conn.prepareStatement(sql2)) {
                 ps1.setInt(1, idMT);
                 ps1.executeUpdate();
                 ps2.setInt(1, idMT);
                 ps2.executeUpdate();
                 conn.commit();
-            } catch (Exception e) { conn.rollback(); e.printStackTrace(); }
-        } catch (Exception e) { e.printStackTrace(); }
+                return true;
+            } catch (Exception e) {
+                conn.rollback();
+                e.printStackTrace();
+                return false;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
     }
-
     // LẤY TỔNG SỐ TIỀN ĐÃ CHI TRONG MỘT THÁNG CỤ THỂ ĐỂ HIỂN THỊ BÁO CÁO
     public double getTongChiTheoThang(int m, int y) {
         double tong = 0;
@@ -614,5 +691,142 @@ public class GiaoDichDAO {
             if (rs.next()) tong = rs.getDouble(1);
         } catch (Exception e) { e.printStackTrace(); }
         return tong;
+    }
+
+    public java.util.Map<Integer, double[]> getThongKeTheoNam(int nam) {
+        java.util.Map<Integer, double[]> data = new java.util.LinkedHashMap<>();
+        int userId = getCurrentUserId();
+        if (userId <= 0) return data;
+
+        for (int i = 1; i <= 12; i++) {
+            data.put(i, new double[]{0.0, 0.0, 0.0});
+        }
+
+        String sqlGiaoDich = "SELECT MONTH(g.ngay_qd) as thang, " +
+                "SUM(CASE WHEN d.loai_danhmuc = N'Thu' THEN g.so_tien ELSE 0 END) as tong_thu, " +
+                "SUM(CASE WHEN d.loai_danhmuc = N'Chi' THEN g.so_tien ELSE 0 END) as tong_chi " +
+                "FROM giao_dich g JOIN danh_muc d ON g.id_danhmuc = d.id_danhmuc " +
+                "WHERE g.user_id = ? AND YEAR(g.ngay_qd) = ? " +
+                "GROUP BY MONTH(g.ngay_qd)";
+
+        String sqlTichLuy = "SELECT MONTH(ls.ngay_thuc_hien) as thang, " +
+                "SUM(ls.so_tien_thay_doi) as tong_tich_luy " +
+                "FROM lich_su_muc_tieu ls " +
+                "JOIN muc_tieu mt ON ls.id_muctieu = mt.id_muctieu " +
+                "WHERE mt.user_id = ? AND YEAR(ls.ngay_thuc_hien) = ? AND ls.so_tien_thay_doi > 0 " +
+                "GROUP BY MONTH(ls.ngay_thuc_hien)";
+
+        try (Connection conn = JDBCUtil.getConnection()) {
+            // Lấy Thu/Chi
+            try (PreparedStatement ps1 = conn.prepareStatement(sqlGiaoDich)) {
+                ps1.setInt(1, userId);
+                ps1.setInt(2, nam);
+                ResultSet rs1 = ps1.executeQuery();
+                while (rs1.next()) {
+                    int thang = rs1.getInt("thang");
+                    double[] vals = data.get(thang);
+                    vals[0] = rs1.getDouble("tong_thu");
+                    vals[1] = rs1.getDouble("tong_chi");
+                }
+            }
+
+            try (PreparedStatement ps2 = conn.prepareStatement(sqlTichLuy)) {
+                ps2.setInt(1, userId);
+                ps2.setInt(2, nam);
+                ResultSet rs2 = ps2.executeQuery();
+                while (rs2.next()) {
+                    int thang = rs2.getInt("thang");
+                    double[] vals = data.get(thang);
+                    vals[2] = rs2.getDouble("tong_tich_luy");
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return data;
+    }
+    public List<Integer> getDanhSachNamCoData() {
+        List<Integer> list = new ArrayList<>();
+        int userId = getCurrentUserId();
+        if (userId <= 0) return list;
+
+
+        String sql = "SELECT DISTINCT YEAR(ngay_qd) as nam FROM giao_dich " +
+                "WHERE user_id = ? ORDER BY nam DESC";
+
+        try (Connection conn = JDBCUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(rs.getInt("nam"));
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+
+
+        if (list.isEmpty()) {
+            list.add(java.time.LocalDate.now().getYear());
+        }
+        return list;
+    }
+
+    public java.util.Map<String, double[]> getSoSanhDanhMucTheoNam(int nam) {
+        java.util.Map<String, double[]> data = new java.util.HashMap<>();
+        int userId = getCurrentUserId();
+        String sql = "SELECT d.ten_danhmuc, MONTH(g.ngay_qd) as thang, SUM(g.so_tien) as tong " +
+                "FROM giao_dich g JOIN danh_muc d ON g.id_danhmuc = d.id_danhmuc " +
+                "WHERE g.user_id = ? AND YEAR(g.ngay_qd) = ? AND d.loai_danhmuc = N'Chi' " +
+                "GROUP BY d.ten_danhmuc, MONTH(g.ngay_qd)";
+        try (Connection conn = util.JDBCUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, nam);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                String ten = rs.getString("ten_danhmuc");
+                int m = rs.getInt("thang");
+                double t = rs.getDouble("tong");
+                if (!data.containsKey(ten)) data.put(ten, new double[12]);
+                data.get(ten)[m - 1] = t;
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return data;
+    }
+
+    public List<Object[]> getTopGiaoDichLinhHoat(String loaiLoc, int giaTri, int nam) {
+        List<Object[]> list = new ArrayList<>();
+        int userId = getCurrentUserId();
+        String sql = "";
+
+        if (loaiLoc.equals("Tháng")) {
+            sql = "SELECT g.ngay_qd, d.ten_danhmuc, g.so_tien, g.ghi_chu " +
+                    "FROM giao_dich g JOIN danh_muc d ON g.id_danhmuc = d.id_danhmuc " +
+                    "WHERE g.user_id = ? AND MONTH(g.ngay_qd) = ? AND YEAR(g.ngay_qd) = ? " +
+                    "AND d.loai_danhmuc = N'Chi' ORDER BY g.so_tien DESC";
+        } else {
+            sql = "SELECT g.ngay_qd, d.ten_danhmuc, g.so_tien, g.ghi_chu " +
+                    "FROM giao_dich g JOIN danh_muc d ON g.id_danhmuc = d.id_danhmuc " +
+                    "WHERE g.user_id = ? AND YEAR(g.ngay_qd) = ? " +
+                    "AND d.loai_danhmuc = N'Chi' ORDER BY g.so_tien DESC";
+        }
+
+        try (Connection conn = util.JDBCUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, userId);
+
+            if (loaiLoc.equals("Tháng")) {
+                ps.setInt(2, giaTri);
+                ps.setInt(3, nam);
+            } else {
+                ps.setInt(2, nam);
+            }
+
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(new Object[]{rs.getDate(1), rs.getString(2), rs.getDouble(3), rs.getString(4)});
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return list;
     }
 }

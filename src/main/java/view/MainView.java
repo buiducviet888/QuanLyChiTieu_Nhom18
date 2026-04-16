@@ -15,7 +15,7 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Paint;
 import java.util.List;
-
+import java.time.LocalDate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -89,7 +89,7 @@ public class MainView extends JFrame {
         //  Danh sách Menu dùng
         String[] menuItems = {
                 "\uD83C\uDFE0 Trang chủ",
-                "\uD83D\uDCB0 Thu nhập",
+                "\uD83D\uDCCA Phân tích",
                 "\uD83D\uDCB8 Chi tiêu",
                 "\uD83D\uDCCA Báo cáo",
                 "\u2699\uFE0F Cài đặt"
@@ -99,24 +99,35 @@ public class MainView extends JFrame {
             JButton btn = createMenuButton(item);
             btn.setMaximumSize(new Dimension(155, 40));
             btn.setFont(new Font("Dialog", Font.PLAIN, 14));
+
             btn.addActionListener(e -> {
+                //  Xử lý Trang chủ
                 if (item.contains("Trang chủ")) {
+                    // Làm mới Dashboard để cập nhật số liệu mới nhất từ DB
                     mainContent.add(createDashboardPanel(), "trang_chu");
                     cardLayout.show(mainContent, "trang_chu");
-                } else if (item.contains("Chi tiêu")) {
+                }
+                else if (item.contains("Phân tích")) {
+                    showAnalysisPage(java.time.LocalDate.now().getYear());
+                }
+
+                else if (item.contains("Chi tiêu")) {
                     cardLayout.show(mainContent, "chi_tieu");
-                } else if (item.contains("Thu nhập")) {
-                    cardLayout.show(mainContent, "thu_nhap");
-                } else if (item.contains("Báo cáo")) {
+                }
+                else if (item.contains("Báo cáo")) {
                     cardLayout.show(mainContent, "bao_cao");
-                } else if (item.contains("Cài đặt")) {
+                }
+                else if (item.contains("Cài đặt")) {
                     cardLayout.show(mainContent, "cai_dat");
                 }
+
                 mainContent.revalidate();
                 mainContent.repaint();
             });
+
             s.add(btn);
             s.add(Box.createRigidArea(new Dimension(0, 8)));
+
         }
         return s;
     }
@@ -399,5 +410,41 @@ public class MainView extends JFrame {
     public static void main(String[] args) {
         try { UIManager.setLookAndFeel(new FlatLightLaf()); } catch (Exception e) {}
         EventQueue.invokeLater(() -> new MainView().setVisible(true));
+    }
+
+
+    private void showAnalysisPage(int year) {
+        java.util.List<Integer> danhSachNam = giaoDichDAO.getDanhSachNamCoData();
+
+        int currentMonth = java.time.LocalDate.now().getMonthValue();
+        double thu = giaoDichDAO.getTongThuTheoThang(currentMonth, year);
+        double chi = giaoDichDAO.getTongChiTheoThang(currentMonth, year);
+        double du = giaoDichDAO.getTongSoDuThucTe();
+
+        java.util.Map<Integer, double[]> dataNam = giaoDichDAO.getThongKeTheoNam(year);
+        java.util.Map<String, double[]> dataDM = giaoDichDAO.getSoSanhDanhMucTheoNam(year);
+
+        FinancialAnalysisPanel pnl = new FinancialAnalysisPanel(thu, chi, du, dataNam, dataDM, year, giaoDichDAO);
+
+        pnl.getCbYear().removeAllItems();
+        for (Integer n : danhSachNam) {
+            pnl.getCbYear().addItem(n);
+        }
+        pnl.getCbYear().setSelectedItem(year);
+
+        pnl.getCbYear().addActionListener(e -> {
+            if (pnl.getCbYear().getSelectedItem() != null) {
+                int selected = (int) pnl.getCbYear().getSelectedItem();
+                if (selected != year) {
+                    showAnalysisPage(selected);
+                }
+            }
+        });
+
+        mainContent.add(pnl, "phan_tich");
+        cardLayout.show(mainContent, "phan_tich");
+
+        mainContent.revalidate();
+        mainContent.repaint();
     }
 }

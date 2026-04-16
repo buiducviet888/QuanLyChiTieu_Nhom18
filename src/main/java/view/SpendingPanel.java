@@ -171,12 +171,15 @@ public class SpendingPanel extends JPanel {
         String[] cols = {"Ngày", "Danh Mục", "Ghi Chú", "Số Tiền","Hình thức", "ID"};
         tableModelSpending = new DefaultTableModel(cols, 0) {
             @Override
-            public boolean isCellEditable(int row, int column) { return false; } // Không cho sửa trực tiếp trên ô
+            public boolean isCellEditable(int row, int column) { return false; }
         };
         tableSpending = new JTable(tableModelSpending);
+
+        // Ẩn cột ID (Cột số 5)
         tableSpending.getColumnModel().getColumn(5).setMinWidth(0);
         tableSpending.getColumnModel().getColumn(5).setMaxWidth(0);
         tableSpending.getColumnModel().getColumn(5).setPreferredWidth(0);
+
         tableSpending.setRowHeight(35);
         tableSpending.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
         tableSpending.getTableHeader().setBackground(new Color(245, 246, 250));
@@ -199,10 +202,10 @@ public class SpendingPanel extends JPanel {
         actionPanel.add(btnDeleteAction);
         p.add(actionPanel, BorderLayout.SOUTH);
 
-        // 1. Nút Thêm
+        // 1. NÚT THÊM
         btnAddAction.addActionListener(e -> showTransactionDialog(null));
 
-        // 2. Nút Sửa
+        // 2. NÚT SỬA (Đã sửa lại gọi đúng hàm showTransactionDialog)
         btnEditAction.addActionListener(e -> {
             int row = tableSpending.getSelectedRow();
             if (row != -1) {
@@ -212,38 +215,44 @@ public class SpendingPanel extends JPanel {
             }
         });
 
-        // 3. Nút Xóa (Đã kết nối Database)
+        // 3. NÚT XÓA (Đã sửa lỗi ClassCastException và bỏ đoạn code thừa)
         btnDeleteAction.addActionListener(e -> {
             int row = tableSpending.getSelectedRow();
             if (row != -1) {
+                try {
+                    // Lấy ID an toàn: Object -> String -> Integer
+                    Object idObj = tableSpending.getValueAt(row, 5);
+                    int idGiaoDich = Integer.parseInt(idObj.toString());
 
-                int idGiaoDich = (int) tableSpending.getValueAt(row, 4);
-                String tenMuc = tableSpending.getValueAt(row, 1).toString();
+                    String tenMuc = tableSpending.getValueAt(row, 1).toString();
 
-                int confirm = JOptionPane.showConfirmDialog(this,
-                        "Xác nhận xóa giao dịch [" + tenMuc + "]?",
-                        "Xác nhận", JOptionPane.YES_NO_OPTION);
+                    int confirm = JOptionPane.showConfirmDialog(this,
+                            "Xác nhận xóa giao dịch [" + tenMuc + "]?",
+                            "Xác nhận", JOptionPane.YES_NO_OPTION);
 
-                if (confirm == JOptionPane.YES_OPTION) {
-
-                    if (giaoDichDAO.deleteGiaoDich(idGiaoDich)) {
-                        loadDataByDate(selectedDay, currentMonth, currentYear);
-                        refreshSidePanel();
-                        JOptionPane.showMessageDialog(this, "✅ Đã xóa xong!");
-                    } else {
-                        JOptionPane.showMessageDialog(this, "❌ Lỗi khi xóa dữ liệu !");
+                    if (confirm == JOptionPane.YES_OPTION) {
+                        if (giaoDichDAO.deleteGiaoDich(idGiaoDich)) {
+                            loadDataByDate(selectedDay, currentMonth, currentYear);
+                            refreshSidePanel();
+                            JOptionPane.showMessageDialog(this, "✅ Đã xóa xong!");
+                        } else {
+                            JOptionPane.showMessageDialog(this, "❌ Lỗi khi xóa dữ liệu!");
+                        }
                     }
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    JOptionPane.showMessageDialog(this, "Lỗi xử lý: " + ex.getMessage());
                 }
             } else {
                 JOptionPane.showMessageDialog(this, "Chọn dòng cần xóa!");
             }
         });
+
         return p;
     }
 
     // THÊM MỚI HOẶC CHỈNH SỬA THÔNG TIN GIAO DỊCH
     private void showTransactionDialog(Integer rowIndex) {
-        //  Khởi tạo Dialog
         JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Thông tin chi tiêu", true);
         dialog.setLayout(new GridBagLayout());
         dialog.setSize(400, 480);
@@ -253,68 +262,76 @@ public class SpendingPanel extends JPanel {
         g.insets = new Insets(10, 10, 10, 10);
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        // Lấy dữ liệu danh mục
-        List<String[]> categoriesFromDB = giaoDichDAO.getTatCaDanhMucThuChi();
-        JComboBox<String[]> cbCategory = new JComboBox<>(categoriesFromDB.toArray(new String[0][0]));
-        cbCategory.setFont(new Font("Segoe UI", Font.PLAIN, 15));
+        List<String[]> listChiCoHanMuc = giaoDichDAO.getDanhMucTheoHanMucThucTe(currentMonth, currentYear);
+        List<String[]> listThuTuDo = giaoDichDAO.getTatCaDanhMucThu();
 
+        List<String[]> finalCategories = new java.util.ArrayList<>();
+        finalCategories.addAll(listThuTuDo);
+        finalCategories.addAll(listChiCoHanMuc);
+
+        JComboBox<String[]> cbCategory = new JComboBox<>(finalCategories.toArray(new String[0][0]));
+
+        // --- DÒNG SỬA LỖI 1: Đặt font cho chính ComboBox để hiện Icon sau khi chọn ---
+        cbCategory.setFont(new Font("Dialog", Font.PLAIN, 15));
+        cbCategory.setBackground(Color.WHITE);
+
+        if (finalCategories.isEmpty()) {
+            cbCategory.addItem(new String[]{"Chưa lập hạn mức!", "⚠️"});
+        }
+
+        // RENDERER: Hiển thị danh sách sổ xuống
         cbCategory.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+
                 if (value instanceof String[]) {
                     String[] item = (String[]) value;
-                    label.setText(item[0]);
-                    label.setFont(new Font("Segoe UI", Font.PLAIN, 15));
+
+                    // --- DÒNG SỬA LỖI 2: Đặt font Dialog cho nhãn Renderer ---
+                    label.setFont(new Font("Dialog", Font.PLAIN, 15));
+                    label.setText(item[1] + "  " + item[0]);
                 }
+                label.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
                 return label;
             }
         });
 
         JTextField txtAmount = new JTextField(15);
         JTextField txtNote = new JTextField(15);
-
         String[] ptttOptions = {"Tiền mặt", "Chuyển khoản"};
         JComboBox<String> cbPTTT = new JComboBox<>(ptttOptions);
-        cbPTTT.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        Font labelFont = new Font("Segoe UI", Font.BOLD, 14);
+
+        // Ép font cho các ô nhập liệu luôn cho đồng bộ
         txtAmount.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         txtNote.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        cbPTTT.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
         if (rowIndex != null) {
-            String tenDangChon = tableSpending.getValueAt(rowIndex, 1).toString();
-            if (tenDangChon.contains(" ")) {
-                tenDangChon = tenDangChon.substring(tenDangChon.indexOf(" ") + 1);
-            }
+            String tenTuBang = tableSpending.getValueAt(rowIndex, 1).toString();
+            String tenDanhMucXoat = tenTuBang.contains(" ") ? tenTuBang.substring(tenTuBang.indexOf(" ") + 1).trim() : tenTuBang;
+
             for (int i = 0; i < cbCategory.getItemCount(); i++) {
-                if (cbCategory.getItemAt(i)[0].trim().equals(tenDangChon.trim())) {
+                String[] item = cbCategory.getItemAt(i);
+                if (item[0].trim().equals(tenDanhMucXoat)) {
                     cbCategory.setSelectedIndex(i);
                     break;
                 }
             }
-
             txtNote.setText(tableSpending.getValueAt(rowIndex, 2).toString());
-            String rawAmount = tableSpending.getValueAt(rowIndex, 3).toString().replaceAll("[^0-9]", "");
-            txtAmount.setText(rawAmount);
-
-            String hinhThucCu = tableSpending.getValueAt(rowIndex, 4).toString();
-            cbPTTT.setSelectedItem(hinhThucCu);
+            txtAmount.setText(tableSpending.getValueAt(rowIndex, 3).toString().replaceAll("[^0-9]", ""));
+            cbPTTT.setSelectedItem(tableSpending.getValueAt(rowIndex, 4).toString());
         }
-        // Sắp xếp Giao diện
+
         g.gridx = 0; g.gridy = 0; dialog.add(new JLabel("Danh mục:"), g);
         g.gridx = 1; dialog.add(cbCategory, g);
-
         g.gridx = 0; g.gridy = 1; dialog.add(new JLabel("Số tiền (VNĐ):"), g);
         g.gridx = 1; dialog.add(txtAmount, g);
-
         g.gridx = 0; g.gridy = 2; dialog.add(new JLabel("Ghi chú:"), g);
         g.gridx = 1; dialog.add(txtNote, g);
-
-        JLabel lblPTTT = new JLabel("Hình thức:"); lblPTTT.setFont(labelFont);
-        g.gridx = 0; g.gridy = 3; dialog.add(lblPTTT, g);
+        g.gridx = 0; g.gridy = 3; dialog.add(new JLabel("Hình thức:"), g);
         g.gridx = 1; dialog.add(cbPTTT, g);
 
-        // Nút Lưu
         JButton btnSave = new JButton("LƯU THÔNG TIN");
         btnSave.setBackground(new Color(41, 128, 185));
         btnSave.setForeground(Color.WHITE);
@@ -324,40 +341,40 @@ public class SpendingPanel extends JPanel {
 
         btnSave.addActionListener(e -> {
             try {
-                double amount = Double.parseDouble(txtAmount.getText().trim());
                 String[] selectedItem = (String[]) cbCategory.getSelectedItem();
-                String categoryName = selectedItem[0];
-                String note = txtNote.getText();
-                String hinhThuc = cbPTTT.getSelectedItem().toString();
+                if (selectedItem == null || selectedItem[0].equals("Chưa lập hạn mức!")) {
+                    JOptionPane.showMessageDialog(dialog, "Việt ơi, phải lập hạn mức hoặc chọn danh mục Thu nhé!");
+                    return;
+                }
 
+                double amount = Double.parseDouble(txtAmount.getText().trim());
+                String categoryName = selectedItem[0];
                 int idCat = giaoDichDAO.getIdDanhMucByName(categoryName);
                 String dateSql = String.format("%d-%02d-%02d", currentYear, currentMonth, selectedDay);
 
                 boolean thanhCong = false;
-
                 if (rowIndex == null) {
-                    thanhCong = giaoDichDAO.insertGiaoDichCoKiemTra(dateSql, idCat, amount, note, currentMonth, currentYear, hinhThuc);
+                    thanhCong = giaoDichDAO.insertGiaoDichCoKiemTra(dateSql, idCat, amount, txtNote.getText(), currentMonth, currentYear, cbPTTT.getSelectedItem().toString());
                 } else {
-                    int idGD = Integer.parseInt(tableSpending.getValueAt(rowIndex, 5).toString());
-                    thanhCong = giaoDichDAO.updateGiaoDich(idGD, idCat, amount, note, hinhThuc);
+                    Object idObj = tableSpending.getValueAt(rowIndex, 5);
+                    int idGD = Integer.parseInt(idObj.toString());
+                    thanhCong = giaoDichDAO.updateGiaoDich(idGD, idCat, amount, txtNote.getText(), cbPTTT.getSelectedItem().toString());
                 }
 
                 if (thanhCong) {
                     dialog.dispose();
                     loadDataByDate(selectedDay, currentMonth, currentYear);
                     refreshSidePanel();
-                    JOptionPane.showMessageDialog(this, "✅ Thành công!");
+                    JOptionPane.showMessageDialog(this, "✅ Lưu thành công!");
                 } else {
-                    JOptionPane.showMessageDialog(dialog, "Lỗi! Kiểm tra hạn mức mục [" + categoryName + "]");
+                    JOptionPane.showMessageDialog(dialog, "❌ Lỗi! Danh mục [" + categoryName + "] chưa có hạn mức!");
                 }
-
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(dialog, "Vui lòng nhập số tiền hợp lệ!");
+                JOptionPane.showMessageDialog(dialog, "Nhập số tiền cho đúng ");
             }
         });
         dialog.setVisible(true);
     }
-
     // KHỞI TẠO BẢNG HẠN MỨC CHI TIÊU VÀ TIẾN ĐỘ SỬ DỤNG NGÂN SÁCH
     private JPanel createBudgetSidePanel() {
         JPanel contentPanel = new JPanel();
@@ -365,7 +382,6 @@ public class SpendingPanel extends JPanel {
         contentPanel.setBackground(new Color(245, 246, 250));
         contentPanel.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 15));
 
-        // BỘ LỌC THÁNG/NĂM
         JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
         filterPanel.setOpaque(false);
         filterPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -389,11 +405,9 @@ public class SpendingPanel extends JPanel {
         contentPanel.add(filterPanel);
         contentPanel.add(Box.createRigidArea(new Dimension(0, 15)));
 
-        // TÍNH TỔNG (LẤY DỮ LIỆU MỚI NHẤT TỪ DAO)
         java.util.List<Object[]> dsHm = giaoDichDAO.getDanhSachHanMuc(currentMonth, currentYear);
         double tongChiThang = 0;
         double tongHanMucThang = 0;
-
         for (Object[] hm : dsHm) {
             tongChiThang += (double) hm[2];
             tongHanMucThang += (double) hm[3];
@@ -403,54 +417,75 @@ public class SpendingPanel extends JPanel {
         JPanel headerHm = new JPanel(new BorderLayout());
         headerHm.setOpaque(false);
         headerHm.setMaximumSize(new Dimension(Short.MAX_VALUE, 40));
+
         JLabel title1 = new JLabel(String.format("📊 HẠN MỨC CHI (%d%%)", phanTramTong));
         title1.setFont(new Font("Dialog", Font.BOLD, 17));
         title1.setForeground(phanTramTong > 100 ? new Color(231, 76, 60) : new Color(44, 62, 80));
+
+        JPanel buttonGroup = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        buttonGroup.setOpaque(false);
+        JButton btnCopy = createSmallBtn("+ Sao chép");
         JButton btnAddHm = createSmallBtn("+ Thêm");
-        btnAddHm.setPreferredSize(new Dimension(80, 25));
+        buttonGroup.add(btnCopy);
+        buttonGroup.add(btnAddHm);
+
+        headerHm.add(title1, BorderLayout.WEST);
+        headerHm.add(buttonGroup, BorderLayout.EAST);
+        contentPanel.add(headerHm);
+
+        btnCopy.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(this, "Dùng lại hạn mức tháng trước?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                if (giaoDichDAO.copyHanMucThangTruoc(currentMonth, currentYear)) {
+                    refreshSidePanel();
+                    JOptionPane.showMessageDialog(this, "✅ Đã sao chép xong!");
+                } else {
+                    JOptionPane.showMessageDialog(this, "⚠️ Không có dữ liệu cũ hoặc tháng này đã đủ.");
+                }
+            }
+        });
+
         btnAddHm.addActionListener(e -> {
             List<String[]> allCats = giaoDichDAO.getAllTenAndIconDanhMuc();
             List<Object[]> currentLimits = giaoDichDAO.getDanhSachHanMuc(currentMonth, currentYear);
-            JComboBox<String> cbDM = new JComboBox<>();
+            JComboBox<String[]> cbDM = new JComboBox<>();
+            cbDM.setFont(new Font("Dialog", Font.PLAIN, 15));
             for (String[] cat : allCats) {
                 boolean alreadyHasLimit = false;
                 for (Object[] limit : currentLimits) {
-                    if (limit[0].toString().equals(cat[0])) {
-                        alreadyHasLimit = true;
-                        break;
-                    }
+                    if (limit[0].toString().equals(cat[0])) { alreadyHasLimit = true; break; }
                 }
-                if (!alreadyHasLimit) {
-                    cbDM.addItem(cat[1] + " " + cat[0]);
-                }
+                if (!alreadyHasLimit) cbDM.addItem(cat);
             }
+            cbDM.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                    JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                    if (value instanceof String[]) {
+                        String[] item = (String[]) value;
+                        label.setFont(new Font("Dialog", Font.PLAIN, 15));
+                        label.setText(item[1] + " " + item[0]);
+                    }
+                    return label;
+                }
+            });
             if (cbDM.getItemCount() == 0) {
                 JOptionPane.showMessageDialog(this, "Tất cả danh mục đều đã có hạn mức!");
                 return;
             }
             JTextField txtMoney = new JTextField();
-            Object[] msg = {
-                    "Chọn danh mục chưa có hạn mức:", cbDM,
-                    "Nhập số tiền hạn mức (VNĐ):", txtMoney
-            };
-
-            if (JOptionPane.showConfirmDialog(this, msg, "THÊM HẠN MỨC MỚI", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+            Object[] msg = {"Chọn danh mục:", cbDM, "Hạn mức (VNĐ):", txtMoney};
+            if (JOptionPane.showConfirmDialog(this, msg, "THÊM HẠN MỨC", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 try {
-                    String selectedText = cbDM.getSelectedItem().toString();
-                    String tenDM = selectedText.substring(selectedText.indexOf(" ") + 1);
-                    int idDM = giaoDichDAO.getIdDanhMucByName(tenDM);
+                    String[] selected = (String[]) cbDM.getSelectedItem();
+                    int idDM = giaoDichDAO.getIdDanhMucByName(selected[0]);
                     double money = Double.parseDouble(txtMoney.getText().trim());
-                    giaoDichDAO.insertDanhMucTong(UserSession.currentUser.getUserId(), idDM, money, currentMonth, currentYear);
+                    giaoDichDAO.insertDanhMucTong(util.UserSession.currentUser.getUserId(), idDM, money, currentMonth, currentYear);
                     refreshSidePanel();
-                    JOptionPane.showMessageDialog(this, "Đã thêm hạn mức: " + money + "đ cho " + tenDM);
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, "Lỗi: Nhập số tiền là con số!");
-                }
+                } catch (Exception ex) { JOptionPane.showMessageDialog(this, "Nhập số tiền hợp lệ!"); }
             }
         });
-        headerHm.add(title1, BorderLayout.WEST);
-        headerHm.add(btnAddHm, BorderLayout.EAST);
-        contentPanel.add(headerHm);
+
         JLabel lblDetail = new JLabel(String.format("   %,.0f / %,.0f đ", tongChiThang, tongHanMucThang));
         lblDetail.setFont(new Font("Segoe UI", Font.BOLD, 14));
         lblDetail.setForeground(new Color(52, 73, 94));
@@ -458,16 +493,12 @@ public class SpendingPanel extends JPanel {
         contentPanel.add(lblDetail);
         contentPanel.add(Box.createRigidArea(new Dimension(0, 10)));
 
-        // VẼ CÁC THẺ DANH MỤC
         for (Object[] hm : dsHm) {
             contentPanel.add(createLimitCard(hm[0].toString(), hm[1].toString(), (double) hm[2], (double) hm[3], (int) hm[4]));
             contentPanel.add(Box.createRigidArea(new Dimension(0, 10)));
         }
 
-        //MỤC TIÊU LỚN
         contentPanel.add(Box.createRigidArea(new Dimension(0, 25)));
-
-        //  TIÊU ĐỀ VÀ NÚT THÊM
         JPanel goalHeader = new JPanel(new BorderLayout());
         goalHeader.setOpaque(false);
         goalHeader.setMaximumSize(new Dimension(Short.MAX_VALUE, 40));
@@ -483,46 +514,33 @@ public class SpendingPanel extends JPanel {
                 try {
                     String ten = txtTen.getText().trim();
                     double dich = Double.parseDouble(txtTienDich.getText().trim());
-                    int id = util.UserSession.currentUser.getUserId();
-                    giaoDichDAO.insertMucTieuMoi(id, ten, dich, getIconByTen(ten));
+                    giaoDichDAO.insertMucTieuMoi(util.UserSession.currentUser.getUserId(), ten, dich, getIconByTen(ten));
                     refreshSidePanel();
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, "Vui lòng nhập số tiền hợp lệ!");
-                }
+                } catch (Exception ex) { JOptionPane.showMessageDialog(this, "Vui lòng nhập số tiền!"); }
             }
         });
         goalHeader.add(title2, BorderLayout.WEST);
         goalHeader.add(btnAddGoal, BorderLayout.EAST);
         contentPanel.add(goalHeader);
         contentPanel.add(Box.createRigidArea(new Dimension(0, 10)));
+
         java.util.List<Object[]> dsMt = giaoDichDAO.getDanhSachMucTieu();
         for (Object[] mt : dsMt) {
             try {
-                int idMT = (int) mt[0];
-                contentPanel.add(createGoalCard(
-                        idMT,
-                        mt[1].toString(),
-                        mt[4].toString(),
-                        (double) mt[3],
-                        (double) mt[2]
-                ));
+                contentPanel.add(createGoalCard((int) mt[0], mt[1].toString(), mt[4].toString(), (double) mt[3], (double) mt[2]));
                 contentPanel.add(Box.createRigidArea(new Dimension(0, 10)));
-            } catch (Exception ex) {
-                ex.printStackTrace();
-            }
+            } catch (Exception ex) {}
         }
+
         JScrollPane scroll = new JScrollPane(contentPanel);
         scroll.setBorder(null);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-
         JPanel container = new JPanel(new BorderLayout());
         container.setPreferredSize(new Dimension(380, 0));
         container.add(scroll, BorderLayout.CENTER);
-
         return container;
     }
-
     // HIỂN THỊ CHI TIẾT LỊCH SỬ GIAO DỊCH THEO TỪNG DANH MỤC CỤ THỂ
     private void showHistoryByDanhMucDialog(String name, int month, int year) {
         JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this),
@@ -626,13 +644,13 @@ public class SpendingPanel extends JPanel {
                 String[] options = {"Xem lịch sử tháng " + currentMonth, "Sửa (Tên/Tiền)", "Gỡ hạn mức tháng", "Hủy"};
                 int choice = JOptionPane.showOptionDialog(null, "Quản lý mục: " + name, "TÙY CHỌN",
                         JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
-                 // XEM LỊCH SỬ CHI TIÊU THEO THÁNG
+
                 if (choice == 0) {
                     showHistoryByDanhMucDialog(name, currentMonth, currentYear);
                 } else if (choice == 1) {
                     JTextField txtNewName = new JTextField(name);
                     JTextField txtNewMoney = new JTextField(String.valueOf(limit));
-                    Object[] editMsg = { "Tên danh mục mới:", txtNewName, "Hạn mức mới:", txtNewMoney };
+                    Object[] editMsg = {"Tên danh mục mới:", txtNewName, "Hạn mức mới:", txtNewMoney};
                     if (JOptionPane.showConfirmDialog(null, editMsg, "CHỈNH SỬA", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                         try {
                             giaoDichDAO.updateDanhMucFull(name, txtNewName.getText().trim(),
@@ -651,10 +669,16 @@ public class SpendingPanel extends JPanel {
                     }
                 }
             }
+
             @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) { card.setBackground(new Color(245, 245, 245)); }
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                card.setBackground(new Color(245, 245, 245));
+            }
+
             @Override
-            public void mouseExited(java.awt.event.MouseEvent e) { card.setBackground(Color.WHITE); }
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                card.setBackground(Color.WHITE);
+            }
         });
 
         return card;
@@ -681,7 +705,7 @@ public class SpendingPanel extends JPanel {
         ));
 
         JLabel lblIcon = new JLabel(icon);
-        lblIcon.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 18));
+        lblIcon.setFont(new Font("Dialog", Font.PLAIN, 18));
         JLabel lblName = new JLabel(goalName);
         lblName.setFont(new Font("Segoe UI", Font.BOLD, 14));
         JPanel namePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
@@ -712,11 +736,7 @@ public class SpendingPanel extends JPanel {
                 int choice = JOptionPane.showOptionDialog(null, "Mục tiêu: " + goalName, "🎯 QUẢN LÝ TÍCH LŨY",
                         JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[0]);
 
-                if (choice == 3) {
-                    showLichSuDialog(idMT, goalName);
-                }
-
-                if (choice == 0 || choice == 1) { // NẠP HOẶC RÚT
+                if (choice == 0 || choice == 1) {
                     boolean laNap = (choice == 0);
                     JTextField txtTien = new JTextField();
                     JTextField txtGhiChu = new JTextField();
@@ -738,18 +758,21 @@ public class SpendingPanel extends JPanel {
 
                     if (JOptionPane.showConfirmDialog(null, editMsg, "CHỈNH SỬA MỤC TIÊU", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                         try {
-                            String tenMoi = txtNewName.getText().trim();
-                            double dichMoi = Double.parseDouble(txtNewTarget.getText().trim());
-                            giaoDichDAO.updateThongTinMT(idMT, tenMoi, dichMoi);
+                            giaoDichDAO.updateThongTinMT(idMT, txtNewName.getText().trim(), Double.parseDouble(txtNewTarget.getText().trim()));
                             refreshSidePanel();
-                        } catch (Exception ex) { JOptionPane.showMessageDialog(null, "Lỗi định dạng số rồi Việt ơi!"); }
+                        } catch (Exception ex) { JOptionPane.showMessageDialog(null, "Lỗi nhập số!"); }
                     }
                 }
-                else if (choice == 3) { //  XÓA
-                    int confirm = JOptionPane.showConfirmDialog(null, "Xóa mục tiêu [" + goalName + "] và toàn bộ lịch sử?");
+                else if (choice == 3) {
+                    showLichSuDialog(idMT, goalName);
+                }
+                else if (choice == 4) {
+                    int confirm = JOptionPane.showConfirmDialog(null, "Xóa mục tiêu [" + goalName + "] và toàn bộ lịch sử?", "XÁC NHẬN XÓA", JOptionPane.YES_NO_OPTION);
                     if (confirm == JOptionPane.YES_OPTION) {
-                        giaoDichDAO.deleteMucTieu(idMT);
-                        refreshSidePanel();
+                        if (giaoDichDAO.deleteMucTieu(idMT)) {
+                            refreshSidePanel();
+                            JOptionPane.showMessageDialog(null, "✅ Đã xóa mục tiêu thành công!");
+                        }
                     }
                 }
             }
@@ -832,19 +855,19 @@ public class SpendingPanel extends JPanel {
     private String getIconByTen(String ten) {
         if (ten == null) return "✨";
         String t = ten.toLowerCase();
-
+        if (t.contains("điện thoại") || t.contains("iphone") || t.contains("mobile")) return "📱";
+        if (t.contains("xe máy") || t.contains("sh") || t.contains("oto")) return "🏍️";
+        if (t.contains("máy tính") || t.contains("laptop") || t.contains("pc")) return "💻";
         if (t.contains("du lịch") || t.contains("đi chơi") || t.contains("vé máy bay")) return "🧳";
         if (t.contains("ăn") || t.contains("uống") || t.contains("nhà hàng") || t.contains("cafe")) return "🍔";
         if (t.contains("xe") || t.contains("xăng") || t.contains("grab") || t.contains("đi lại")) return "🏍️";
         if (t.contains("học") || t.contains("sách") || t.contains("trường") || t.contains("học phí")) return "📚";
-        if (t.contains("điện") || t.contains("nước") || t.contains("hóa đơn") || t.contains("wifi")) return "📑";
+        if (t.contains("điện") || t.contains("nước") || t.contains("hóa đơn") || t.contains("wifi")) return "💸";
         if (t.contains("nhà") || t.contains("phòng") || t.contains("trọ")) return "🏠";
         if (t.contains("thuốc") || t.contains("khám") || t.contains("bệnh") || t.contains("sức khỏe")) return "💊";
         if (t.contains("quà") || t.contains("biếu") || t.contains("tặng")) return "🎁";
         if (t.contains("lương") || t.contains("thưởng") || t.contains("thu nhập")) return "💰";
-        if (t.contains("laptop") || t.contains("máy tính") || t.contains("pc")) return "💻";
-        if (t.contains("điện thoại") || t.contains("iphone") || t.contains("mobile")) return "📱";
-        if (t.contains("sh") || t.contains("xe máy") || t.contains("oto")) return "🏍️";
+
         return "✨";
     }
 }

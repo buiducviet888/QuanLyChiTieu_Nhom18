@@ -1,41 +1,40 @@
-💰 Dự án Quản Lý Chi Tiêu - Nhóm 18
+💰 Dự Án Quản Lý Chi Tiêu - Nhóm 18
+Dự án cuối kỳ môn Nhập môn Công nghệ phần mềm. Hệ thống giúp người dùng quản lý tài chính cá nhân, theo dõi thu nhập, chi tiêu và lập kế hoạch tiết kiệm một cách trực quan, khoa học.
 
-Dự án cuối kỳ môn Nhập môn Công nghệ phần mềm. Hệ thống giúp người dùng quản lý tài chính cá nhân, theo dõi thu nhập, chi tiêu và lập kế hoạch tiết kiệm một cách trực quan.
+👥 Thành viên nhóm
+Bùi Đức Việt - K24DTCN295
+Đoàn Đại Long Vũ - B24DTCN026
 
-Thành viên nhóm:
+🚀 Chức năng chính
+1. Giao diện Màn hình chính
+Thiết kế theo phong cách hiện đại, tối ưu trải nghiệm người dùng với các khu vực:
+Sidebar Điều hướng: Truy cập nhanh các tab Trang chủ, Giao dịch, Phân tích và Cài đặt.
+Thẻ thông số (Cards): Hiển thị trực quan Tổng thu, Tổng chi và Số dư hiện tại trong tháng.
+Biểu đồ cơ cấu: Sử dụng biểu đồ tròn (Pie Chart) để phân tích tỉ lệ các nhóm chi tiêu (Ăn uống, Di chuyển...).
+Lịch sử giao dịch: Bảng danh sách rút gọn hiển thị các biến động tài chính mới nhất.
 
-Bùi Đức Việt  - K24DTCN295
+2. Quản lý cơ bản
+Đăng nhập/Đăng ký: Bảo mật, phân quyền dữ liệu theo từng User ID riêng biệt.
+Quản lý Thu/Chi: Thêm, sửa, xóa và tìm kiếm các giao dịch tài chính hàng ngày.
+Tích lũy mục tiêu: Cho phép người dùng thiết lập các mục tiêu tài chính.
+Giao dịch gần đây: Bảng hiển thị lịch sử các biến động số dư mới nhất.
 
-Đoàn Đại Long Vũ- B24DTCN026
+3. Phân tích tài chính chuyên sâu
+Dashboard Tổng quan: Theo dõi dòng tiền Thu - Chi - Tích lũy qua biểu đồ cột 12 tháng.
+Biến động danh mục: Biểu đồ Bar Chart tương tác, cho phép theo dõi chi tiết xu hướng chi tiêu của từng hạng mục (Ăn uống, Di chuyển, Shopping...).
+Top chi tiêu linh hoạt: Lọc danh sách các khoản chi lớn nhất theo Tháng hoặc Cả năm.
+Trợ lý Tài chính AI: Tự động tính toán mức chi tiêu trung bình ngày, dự báo số ngày có thể duy trì dựa trên số dư hiện tại và đưa ra cảnh báo nếu chi tiêu vượt ngưỡng 80% thu nhập.
 
-Chức năng chính
-
-Đăng nhập/Đăng ký: Hệ thống phân quyền theo từng User ID riêng biệt.
-
-Quản lý Thu/Chi: Thêm, sửa, xóa các giao dịch tài chính hàng ngày.
-
-Dashboard Thống kê: Phân tích cơ cấu chi tiêu qua biểu đồ tròn và so sánh thu chi qua biểu đồ cột.
-
-Giao dịch gần đây: Hiển thị danh sách lịch sử giao dịch mới nhất.
-
-Lưu trữ dữ liệu: Kết nối SQL Server để quản lý dữ liệu bền vững.
-
-Công nghệ sử dụng
+🛠 Công nghệ sử dụng
 Ngôn ngữ: Java (Swing, JDBC)
+Giao diện: FlatLaf (Modern UI), Java 2D.
+Thư viện đồ họa: JFreeChart (Vẽ biểu đồ động).
+Cơ sở dữ liệu: Microsoft SQL Server.
+Quản lý dự án: Maven.
 
-Thư viện: JFreeChart (Vẽ biểu đồ), FlatLaf (Giao diện)
-
-Cơ sở dữ liệu: Microsoft SQL Server
-
-Quản lý dự án: Maven
-
-Cài đặt
-Clone dự án về máy.
-
-Import vào IntelliJ IDEA dưới dạng project Maven.
-
-Chạy file SQL đi kèm để khởi tạo database.
-
-Cấu hình lại thông tin kết nối DB trong file DatabaseConnection.java.
-
-Chạy file LoginView.java để bắt đầu.
+📥 Cài đặt và Sử dụng
+Clone dự án: git clone https://github.com/buiducviet888/QuanLyChiTieu_Nhom18.git
+Import: Mở IntelliJ IDEA và chọn Open, tìm đến thư mục dự án (chọn file pom.xml để Maven tự động tải thư viện).
+Database: * Chạy file Script SQL đính kèm để tạo cấu trúc bảng và dữ liệu mẫu.
+Cấu hình lại thông tin User/Password kết nối SQL Server trong class kết nối của dự án.
+Khởi chạy: Chạy file MainView.java hoặc LoginView.java để bắt đầu trải nghiệm ứng dụng.

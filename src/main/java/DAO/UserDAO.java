@@ -2,6 +2,7 @@ package DAO;
 
 import model.User;
 import util.JDBCUtil;
+import util.PasswordUtil;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,7 +13,7 @@ import java.util.ArrayList;
 public class UserDAO {
 
     public User checkLogin(String username, String password) {
-        String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
+        String sql = "SELECT * FROM users WHERE username = ?";
 
         try (Connection con = JDBCUtil.getConnection()) {
             if (con == null) {
@@ -21,12 +22,25 @@ public class UserDAO {
 
             try (PreparedStatement st = con.prepareStatement(sql)) {
                 st.setString(1, username);
-                st.setString(2, password);
 
                 try (ResultSet rs = st.executeQuery()) {
-                    if (rs.next()) {
-                        return mapUser(rs);
+                    if (!rs.next()) {
+                        return null;
                     }
+
+                    User user = mapUser(rs);
+                    String storedPassword = user.getPassword();
+                    if (!PasswordUtil.verifyPassword(password, storedPassword)) {
+                        return null;
+                    }
+
+                    if (!PasswordUtil.isHashed(storedPassword)) {
+                        String upgradedHash = PasswordUtil.hashPassword(password);
+                        updatePasswordHash(user.getUserId(), upgradedHash);
+                        user.setPassword(upgradedHash);
+                    }
+
+                    return user;
                 }
             }
         } catch (SQLException e) {
@@ -87,6 +101,7 @@ public class UserDAO {
 
     public boolean register(String username, String password, String email, String phone, String hoTen) {
         String sql = "INSERT INTO users (username, password, email, phone, ho_ten, created_at) VALUES (?, ?, ?, ?, ?, GETDATE())";
+        String hashedPassword = PasswordUtil.hashPassword(password);
 
         try (Connection con = JDBCUtil.getConnection()) {
             if (con == null) {
@@ -95,15 +110,110 @@ public class UserDAO {
 
             try (PreparedStatement st = con.prepareStatement(sql)) {
                 st.setString(1, username);
-                st.setString(2, password);
+                st.setString(2, hashedPassword);
                 st.setString(3, email);
                 st.setString(4, phone);
                 st.setString(5, hoTen);
-
                 return st.executeUpdate() > 0;
             }
         } catch (SQLException e) {
             System.err.println("Loi dang ky tai khoan: " + e.getMessage());
+        }
+
+        return false;
+    }
+
+    public User getUserById(int userId) {
+        String sql = "SELECT * FROM users WHERE user_id = ?";
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return null;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setInt(1, userId);
+                try (ResultSet rs = st.executeQuery()) {
+                    if (rs.next()) {
+                        return mapUser(rs);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi lay user theo id: " + e.getMessage());
+        }
+
+        return null;
+    }
+
+    public boolean updateProfile(int userId, String hoTen, String email, String phone) {
+        String sql = "UPDATE users SET ho_ten = ?, email = ?, phone = ? WHERE user_id = ?";
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return false;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, hoTen);
+                st.setString(2, email);
+                st.setString(3, phone);
+                st.setInt(4, userId);
+                return st.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi cap nhat thong tin user: " + e.getMessage());
+        }
+
+        return false;
+    }
+
+    public boolean changePassword(int userId, String oldPassword, String newPassword) {
+        String sql = "SELECT password FROM users WHERE user_id = ?";
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return false;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setInt(1, userId);
+
+                try (ResultSet rs = st.executeQuery()) {
+                    if (!rs.next()) {
+                        return false;
+                    }
+
+                    String storedPassword = rs.getString("password");
+                    if (!PasswordUtil.verifyPassword(oldPassword, storedPassword)) {
+                        return false;
+                    }
+
+                    return updatePasswordHash(userId, PasswordUtil.hashPassword(newPassword));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi doi mat khau: " + e.getMessage());
+        }
+
+        return false;
+    }
+
+    private boolean updatePasswordHash(int userId, String hashedPassword) {
+        String sql = "UPDATE users SET password = ? WHERE user_id = ?";
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) {
+                return false;
+            }
+
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, hashedPassword);
+                st.setInt(2, userId);
+                return st.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi cap nhat mat khau da ma hoa: " + e.getMessage());
         }
 
         return false;

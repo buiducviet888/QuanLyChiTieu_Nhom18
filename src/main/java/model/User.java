@@ -12,7 +12,6 @@ public class User {
     private String ho_ten;
     private Timestamp created_at;
 
-
     public User() {
     }
 

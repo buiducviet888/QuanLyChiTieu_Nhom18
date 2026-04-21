@@ -53,8 +53,7 @@ public class RegisterView extends JFrame {
 
         gbc.gridx = 0;
         gbc.gridy = 1;
-        add(new JLabel("Tài khoản:"), gbc);
-
+        add(new JLabel("T?i kho?n:"), gbc);
         txtUsername = new JTextField(18);
         gbc.gridx = 1;
         add(txtUsername, gbc);
@@ -62,7 +61,6 @@ public class RegisterView extends JFrame {
         gbc.gridx = 0;
         gbc.gridy = 2;
         add(new JLabel("Họ và tên:"), gbc);
-
         txtFullName = new JTextField(18);
         gbc.gridx = 1;
         add(txtFullName, gbc);
@@ -70,7 +68,6 @@ public class RegisterView extends JFrame {
         gbc.gridx = 0;
         gbc.gridy = 3;
         add(new JLabel("Email:"), gbc);
-
         txtEmail = new JTextField(18);
         gbc.gridx = 1;
         add(txtEmail, gbc);
@@ -78,7 +75,6 @@ public class RegisterView extends JFrame {
         gbc.gridx = 0;
         gbc.gridy = 4;
         add(new JLabel("Số điện thoại:"), gbc);
-
         txtPhone = new JTextField(18);
         gbc.gridx = 1;
         add(txtPhone, gbc);
@@ -86,7 +82,6 @@ public class RegisterView extends JFrame {
         gbc.gridx = 0;
         gbc.gridy = 5;
         add(new JLabel("Mật khẩu:"), gbc);
-
         txtPassword = new JPasswordField(18);
         gbc.gridx = 1;
         add(txtPassword, gbc);
@@ -94,7 +89,6 @@ public class RegisterView extends JFrame {
         gbc.gridx = 0;
         gbc.gridy = 6;
         add(new JLabel("Nhập lại mật khẩu:"), gbc);
-
         txtConfirmPassword = new JPasswordField(18);
         gbc.gridx = 1;
         add(txtConfirmPassword, gbc);
@@ -104,7 +98,6 @@ public class RegisterView extends JFrame {
         btnRegister.setForeground(Color.WHITE);
         btnRegister.setFont(new Font("Segoe UI", Font.BOLD, 14));
         btnRegister.setCursor(new Cursor(Cursor.HAND_CURSOR));
-
         gbc.gridx = 0;
         gbc.gridy = 7;
         gbc.gridwidth = 2;
@@ -130,66 +123,47 @@ public class RegisterView extends JFrame {
 
         if (username.isEmpty() || fullName.isEmpty() || email.isEmpty() || phone.isEmpty()
                 || password.isEmpty() || confirmPassword.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
+            JOptionPane.showMessageDialog(
+                    this,
                     "Vui lòng nhập đầy đủ thông tin!",
                     "Cảnh báo",
-                    JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.WARNING_MESSAGE
+            );
             return;
         }
 
         if (!email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
-            JOptionPane.showMessageDialog(this,
-                    "Email không hợp lệ!",
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Email không hợp lệ!", "L?i", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         if (!phone.matches("\\d{10,11}")) {
-            JOptionPane.showMessageDialog(this,
-                    "Số điện thoại phải từ 10 đến 11 chữ số!",
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Số điện thoại phải từ 10 đến 11 chữ số!", "L?i", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         if (!password.equals(confirmPassword)) {
-            JOptionPane.showMessageDialog(this,
-                    "Mật khẩu nhập lại không khớp!",
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Mật khẩu nhập lại không khớp!", "Lỗi", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         if (password.length() < 3) {
-            JOptionPane.showMessageDialog(this,
-                    "Mật khẩu phải có ít nhất 3 ký tự!",
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Mật khẩu phải có ít nhất 3 ký tự!", "Lỗi", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         UserDAO dao = new UserDAO();
-
         if (dao.isUsernameExists(username)) {
-            JOptionPane.showMessageDialog(this,
-                    "Tài khoản đã tồn tại!",
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Tài khoản đã tồn tại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
         boolean result = dao.register(username, password, email, phone, fullName);
-
         if (result) {
-            JOptionPane.showMessageDialog(this,
-                    "Dang ky tai khoan thanh cong!");
+            JOptionPane.showMessageDialog(this, "Đăng ký tài khoản thành công!");
             dispose();
         } else {
-            JOptionPane.showMessageDialog(this,
-                    "Đăng ký thất bại!",
-                    "Lỗi",
-                    JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Đăng ký thất bại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
     }
 

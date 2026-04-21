@@ -1,8 +1,10 @@
 package org.example;
 
-import com.formdev.flatlaf.FlatLightLaf;
-import view.LoginView;
 import javax.swing.UIManager;
+
+import com.formdev.flatlaf.FlatLightLaf;
+
+import view.LoginView;
 
 public class Main {
     public static void main(String[] args) {
@@ -13,10 +15,9 @@ public class Main {
                 login.setVisible(true);
             });
 
-            System.out.println("🚀 Hệ thống khởi động thành công!");
-
+            System.out.println("Hệ thống khởi động thành công!");
         } catch (Exception e) {
-            System.err.println("❌ Lỗi khởi động giao diện: " + e.getMessage());
+            System.err.println("Lỗi khởi động giao diện: " + e.getMessage());
             e.printStackTrace();
         }
     }

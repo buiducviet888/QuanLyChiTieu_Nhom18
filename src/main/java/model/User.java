@@ -11,10 +11,12 @@ public class User {
     private String phone;
     private String ho_ten;
     private Timestamp created_at;
+    private String role; // <-- THÊM MỚI: Thuộc tính lưu vai trò người dùng
 
     public User() {
     }
 
+    // Constructor cũ (7 tham số) - GIỮ NGUYÊN để các file cũ không bị lỗi khi gọi
     public User(int user_id, String username, String password, String email, String phone, String ho_ten, Timestamp created_at) {
         this.user_id = user_id;
         this.username = username;
@@ -23,6 +25,18 @@ public class User {
         this.phone = phone;
         this.ho_ten = ho_ten;
         this.created_at = created_at;
+    }
+
+    // Constructor mới (8 tham số) - THÊM MỚI để phục vụ luồng đọc dữ liệu từ UserDAO lên
+    public User(int user_id, String username, String password, String email, String phone, String ho_ten, Timestamp created_at, String role) {
+        this.user_id = user_id;
+        this.username = username;
+        this.password = password;
+        this.email = email;
+        this.phone = phone;
+        this.ho_ten = ho_ten;
+        this.created_at = created_at;
+        this.role = role;
     }
 
     public int getUserId() {
@@ -85,6 +99,16 @@ public class User {
         this.created_at = created_at;
     }
 
+    // --- THÊM MỚI: Getter và Setter cho thuộc tính role ---
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
+    // -----------------------------------------------------
+
     @Override
     public String toString() {
         return "User{" +
@@ -92,6 +116,7 @@ public class User {
                 ", tài khoản='" + username + '\'' +
                 ", họ tên='" + ho_ten + '\'' +
                 ", email='" + email + '\'' +
+                ", vai trò='" + role + '\'' + // Bổ sung in thông tin role nếu cần debug
                 '}';
     }
 }

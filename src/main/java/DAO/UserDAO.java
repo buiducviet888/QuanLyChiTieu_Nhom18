@@ -99,8 +99,9 @@ public class UserDAO {
         return register(username, password, null, null, null);
     }
 
+    // Cập nhật hàm đăng ký: Khi tài khoản mới được tạo, tự động gán vai trò mặc định là N'User'
     public boolean register(String username, String password, String email, String phone, String hoTen) {
-        String sql = "INSERT INTO users (username, password, email, phone, ho_ten, created_at) VALUES (?, ?, ?, ?, ?, GETDATE())";
+        String sql = "INSERT INTO users (username, password, email, phone, ho_ten, created_at, role) VALUES (?, ?, ?, ?, ?, GETDATE(), N'User')";
         String hashedPassword = PasswordUtil.hashPassword(password);
 
         try (Connection con = JDBCUtil.getConnection()) {
@@ -219,7 +220,18 @@ public class UserDAO {
         return false;
     }
 
+
     private User mapUser(ResultSet rs) throws SQLException {
+        String roleVal = "User";
+        try {
+            roleVal = rs.getString("role");
+            if (roleVal == null || roleVal.trim().isEmpty()) {
+                roleVal = "User";
+            }
+        } catch (Exception ignored) {
+
+        }
+
         return new User(
                 rs.getInt("user_id"),
                 rs.getString("username"),
@@ -227,7 +239,8 @@ public class UserDAO {
                 rs.getString("email"),
                 rs.getString("phone"),
                 rs.getString("ho_ten"),
-                rs.getTimestamp("created_at")
+                rs.getTimestamp("created_at"),
+                roleVal //
         );
     }
 }

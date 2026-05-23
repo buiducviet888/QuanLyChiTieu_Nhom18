@@ -120,7 +120,15 @@ public class LoginView extends JFrame {
             UserSession.currentUser = currentUser;
             JOptionPane.showMessageDialog(this, "Đăng nhập thành công!");
             dispose();
-            new MainView().setVisible(true);
+
+            // --- KHU VỰC THÊM MỚI: PHÂN LUỒNG QUYỀN ADMIN/USER KHÔNG SỬA CODE CŨ ---
+            if (currentUser.getRole() != null && currentUser.getRole().equalsIgnoreCase("Admin")) {
+                new AdminView().setVisible(true);
+            } else {
+                new MainView().setVisible(true);
+            }
+            // ---------------------------------------------------------------------
+
         } else {
             JOptionPane.showMessageDialog(
                     this,

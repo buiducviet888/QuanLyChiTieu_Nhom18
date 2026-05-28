@@ -53,7 +53,7 @@ public class RegisterView extends JFrame {
 
         gbc.gridx = 0;
         gbc.gridy = 1;
-        add(new JLabel("T?i kho?n:"), gbc);
+        add(new JLabel("Tài khoản:"), gbc);
         txtUsername = new JTextField(18);
         gbc.gridx = 1;
         add(txtUsername, gbc);

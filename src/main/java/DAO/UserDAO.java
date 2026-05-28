@@ -29,6 +29,11 @@ public class UserDAO {
                     }
 
                     User user = mapUser(rs);
+
+                    if (user.getRole() != null && user.getRole().equalsIgnoreCase("Banned")) {
+                        return user;
+                    }
+
                     String storedPassword = user.getPassword();
                     if (!PasswordUtil.verifyPassword(password, storedPassword)) {
                         return null;
@@ -99,7 +104,6 @@ public class UserDAO {
         return register(username, password, null, null, null);
     }
 
-    // Cập nhật hàm đăng ký: Khi tài khoản mới được tạo, tự động gán vai trò mặc định là N'User'
     public boolean register(String username, String password, String email, String phone, String hoTen) {
         String sql = "INSERT INTO users (username, password, email, phone, ho_ten, created_at, role) VALUES (?, ?, ?, ?, ?, GETDATE(), N'User')";
         String hashedPassword = PasswordUtil.hashPassword(password);
@@ -163,7 +167,7 @@ public class UserDAO {
                 return st.executeUpdate() > 0;
             }
         } catch (SQLException e) {
-            System.err.println("Loi cap nhat thong tin user: " + e.getMessage());
+            System.err.println("Loi whimsical profile: " + e.getMessage());
         }
 
         return false;
@@ -200,6 +204,39 @@ public class UserDAO {
         return false;
     }
 
+    public boolean adminUpdateUserFull(int userId, String hoTen, String email, String phone, String password) {
+        String sql;
+        boolean hasNewPassword = (password != null && !password.trim().isEmpty());
+
+        if (hasNewPassword) {
+            sql = "UPDATE users SET ho_ten = ?, email = ?, phone = ?, password = ? WHERE user_id = ?";
+        } else {
+            sql = "UPDATE users SET ho_ten = ?, email = ?, phone = ? WHERE user_id = ?";
+        }
+
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) return false;
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, hoTen);
+                st.setString(2, email);
+                st.setString(3, phone);
+
+                if (hasNewPassword) {
+                    String hashedPassword = PasswordUtil.hashPassword(password.trim());
+                    st.setString(4, hashedPassword);
+                    st.setInt(5, userId);
+                } else {
+                    st.setInt(4, userId);
+                }
+
+                return st.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi Admin cap nhat toan dien user: " + e.getMessage());
+            return false;
+        }
+    }
+
     private boolean updatePasswordHash(int userId, String hashedPassword) {
         String sql = "UPDATE users SET password = ? WHERE user_id = ?";
 
@@ -220,6 +257,36 @@ public class UserDAO {
         return false;
     }
 
+    public boolean toggleUserStatus(int userId, String status) {
+        String sql = "UPDATE users SET role = ? WHERE user_id = ?";
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) return false;
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setNString(1, status);
+                st.setInt(2, userId);
+                return st.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi thay doi trang thai user tu Admin: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean adminResetPassword(int userId, String newPassword) {
+        String sql = "UPDATE users SET password = ? WHERE user_id = ?";
+        String hashedPassword = PasswordUtil.hashPassword(newPassword);
+        try (Connection con = JDBCUtil.getConnection()) {
+            if (con == null) return false;
+            try (PreparedStatement st = con.prepareStatement(sql)) {
+                st.setString(1, hashedPassword);
+                st.setInt(2, userId);
+                return st.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            System.err.println("Loi reset mat khau tu Admin: " + e.getMessage());
+            return false;
+        }
+    }
 
     private User mapUser(ResultSet rs) throws SQLException {
         String roleVal = "User";
@@ -229,7 +296,6 @@ public class UserDAO {
                 roleVal = "User";
             }
         } catch (Exception ignored) {
-
         }
 
         return new User(
@@ -240,7 +306,7 @@ public class UserDAO {
                 rs.getString("phone"),
                 rs.getString("ho_ten"),
                 rs.getTimestamp("created_at"),
-                roleVal //
+                roleVal
         );
     }
 }

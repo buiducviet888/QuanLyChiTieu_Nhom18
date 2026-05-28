@@ -117,17 +117,25 @@ public class LoginView extends JFrame {
         User currentUser = udao.checkLogin(user, pass);
 
         if (currentUser != null) {
+            if (currentUser.getRole() != null && currentUser.getRole().equalsIgnoreCase("Banned")) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Tài khoản của bạn đã bị Admin khóa do vi phạm chính sách bảo mật hệ thống!",
+                        "Lỗi truy cập",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                return;
+            }
+
             UserSession.currentUser = currentUser;
             JOptionPane.showMessageDialog(this, "Đăng nhập thành công!");
             dispose();
 
-            // --- KHU VỰC THÊM MỚI: PHÂN LUỒNG QUYỀN ADMIN/USER KHÔNG SỬA CODE CŨ ---
             if (currentUser.getRole() != null && currentUser.getRole().equalsIgnoreCase("Admin")) {
                 new AdminView().setVisible(true);
             } else {
                 new MainView().setVisible(true);
             }
-            // ---------------------------------------------------------------------
 
         } else {
             JOptionPane.showMessageDialog(

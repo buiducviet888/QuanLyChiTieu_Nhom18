@@ -15,10 +15,13 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Paint;
 import java.nio.file.Path;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Locale;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -47,6 +50,7 @@ import org.jfree.chart.plot.CategoryPlot;
 import org.jfree.chart.plot.PiePlot;
 import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.chart.renderer.category.BarRenderer;
+import org.jfree.chart.axis.NumberAxis;
 import org.jfree.data.category.DefaultCategoryDataset;
 import org.jfree.data.general.DefaultPieDataset;
 
@@ -355,12 +359,12 @@ public class MainView extends JFrame {
 
     private JPanel createBarChartPanel(double thu, double chi) {
         DefaultCategoryDataset dataset = new DefaultCategoryDataset();
-        dataset.addValue(thu, "S", "Thu");
-        dataset.addValue(chi, "S", "Chi");
+        dataset.addValue(SettingsManager.convertCurrency(thu, appSettings), "S", "Thu");
+        dataset.addValue(SettingsManager.convertCurrency(chi, appSettings), "S", "Chi");
 
         JFreeChart chart = ChartFactory.createBarChart(
                 "Tình hình Thu - Chi",
-                "",
+                "Số tiền (" + SettingsManager.getCurrencyCode(appSettings) + ")",
                 "",
                 dataset,
                 PlotOrientation.VERTICAL,
@@ -375,6 +379,11 @@ public class MainView extends JFrame {
         CategoryPlot plot = chart.getCategoryPlot();
         plot.setBackgroundPaint(Color.WHITE);
         plot.setOutlineVisible(false);
+        NumberAxis rangeAxis = (NumberAxis) plot.getRangeAxis();
+        DecimalFormatSymbols axisSymbols = new DecimalFormatSymbols(Locale.US);
+        rangeAxis.setNumberFormatOverride(new DecimalFormat(
+                SettingsManager.isUsd(appSettings) ? "#,##0.00" : "#,##0",
+                axisSymbols));
         plot.getDomainAxis().setTickLabelsVisible(false);
         plot.getDomainAxis().setLowerMargin(0.2);
         plot.getDomainAxis().setUpperMargin(0.2);
@@ -427,7 +436,8 @@ public class MainView extends JFrame {
         DefaultPieDataset dataset = new DefaultPieDataset();
         for (Object[] hm : ds) {
             if ((double) hm[2] > 0) {
-                dataset.setValue(hm[0].toString(), (double) hm[2]);
+                dataset.setValue(hm[0].toString(),
+                        SettingsManager.convertCurrency((double) hm[2], appSettings));
             }
         }
 
@@ -1244,7 +1254,8 @@ public class MainView extends JFrame {
         java.util.Map<Integer, double[]> dataNam = giaoDichDAO.getThongKeTheoNam(year);
         java.util.Map<String, double[]> dataDM = giaoDichDAO.getSoSanhDanhMucTheoNam(year);
 
-        analysisPage = new FinancialAnalysisPanel(thu, chi, du, dataNam, dataDM, year, giaoDichDAO);
+        analysisPage = new FinancialAnalysisPanel(thu, chi, du, dataNam, dataDM, year,
+                giaoDichDAO, appSettings);
 
         analysisPage.getCbYear().removeAllItems();
         for (Integer nam : danhSachNam) {

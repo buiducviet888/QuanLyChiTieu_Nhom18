@@ -91,6 +91,19 @@ public final class SettingsManager {
         return vndFormat.format(amount) + " VND";
     }
 
+    /** Converts an amount stored in VND to the currency selected for display. */
+    public static double convertCurrency(double amountInVnd, AppSettings settings) {
+        return isUsd(settings) ? amountInVnd / USD_EXCHANGE_RATE : amountInVnd;
+    }
+
+    public static boolean isUsd(AppSettings settings) {
+        return "USD".equals(normalizeCurrency(settings != null ? settings.getCurrencySymbol() : null));
+    }
+
+    public static String getCurrencyCode(AppSettings settings) {
+        return isUsd(settings) ? "USD" : "VND";
+    }
+
     public static String formatDate(LocalDate date, AppSettings settings) {
         return date.format(DateTimeFormatter.ofPattern(settings.getDatePattern()));
     }

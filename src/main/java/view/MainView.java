@@ -944,7 +944,8 @@ public class MainView extends JFrame {
     private void saveSystemSettings() {
         AppSettings newSettings = new AppSettings(
                 SettingsManager.normalizeCurrency(String.valueOf(cbCurrency.getSelectedItem())),
-                String.valueOf(cbDatePattern.getSelectedItem())
+                String.valueOf(cbDatePattern.getSelectedItem()),
+                appSettings.getUsdExchangeRate()
         );
         if (SettingsManager.saveSettings(newSettings)) {
             appSettings = newSettings;

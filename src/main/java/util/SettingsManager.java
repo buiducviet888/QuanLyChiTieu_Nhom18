@@ -19,7 +19,7 @@ public final class SettingsManager {
     private static final Path SETTINGS_PATH = Paths.get("config", "app-settings.properties");
     private static final String KEY_CURRENCY = "currency.symbol";
     private static final String KEY_DATE_PATTERN = "date.pattern";
-    private static final double USD_EXCHANGE_RATE = 25000.0;
+    private static final String KEY_USD_EXCHANGE_RATE = "currency.usd.rate";
 
     private SettingsManager() {
     }
@@ -35,7 +35,9 @@ public final class SettingsManager {
             properties.load(in);
             return new AppSettings(
                     normalizeCurrency(properties.getProperty(KEY_CURRENCY, defaults.getCurrencySymbol())),
-                    properties.getProperty(KEY_DATE_PATTERN, defaults.getDatePattern())
+                    properties.getProperty(KEY_DATE_PATTERN, defaults.getDatePattern()),
+                    parseExchangeRate(properties.getProperty(KEY_USD_EXCHANGE_RATE),
+                            defaults.getUsdExchangeRate())
             );
         } catch (IOException e) {
             System.err.println("Loi doc cai dat he thong: " + e.getMessage());
@@ -49,6 +51,8 @@ public final class SettingsManager {
             Properties properties = new Properties();
             properties.setProperty(KEY_CURRENCY, normalizeCurrency(settings.getCurrencySymbol()));
             properties.setProperty(KEY_DATE_PATTERN, settings.getDatePattern());
+            properties.setProperty(KEY_USD_EXCHANGE_RATE,
+                    Double.toString(validExchangeRate(settings.getUsdExchangeRate())));
 
             try (OutputStream out = Files.newOutputStream(SETTINGS_PATH)) {
                 properties.store(out, "Application settings");
@@ -82,7 +86,7 @@ public final class SettingsManager {
             usdSymbols.setGroupingSeparator(',');
             usdSymbols.setDecimalSeparator('.');
             DecimalFormat usdFormat = new DecimalFormat("#,##0.00", usdSymbols);
-            return "$" + usdFormat.format(amount / USD_EXCHANGE_RATE);
+            return "$" + usdFormat.format(amount / getUsdExchangeRate(settings));
         }
 
         DecimalFormatSymbols vndSymbols = new DecimalFormatSymbols(Locale.US);
@@ -93,7 +97,7 @@ public final class SettingsManager {
 
     /** Converts an amount stored in VND to the currency selected for display. */
     public static double convertCurrency(double amountInVnd, AppSettings settings) {
-        return isUsd(settings) ? amountInVnd / USD_EXCHANGE_RATE : amountInVnd;
+        return isUsd(settings) ? amountInVnd / getUsdExchangeRate(settings) : amountInVnd;
     }
 
     public static boolean isUsd(AppSettings settings) {
@@ -104,6 +108,12 @@ public final class SettingsManager {
         return isUsd(settings) ? "USD" : "VND";
     }
 
+    public static double getUsdExchangeRate(AppSettings settings) {
+        return validExchangeRate(settings != null
+                ? settings.getUsdExchangeRate()
+                : AppSettings.DEFAULT_USD_EXCHANGE_RATE);
+    }
+
     public static String formatDate(LocalDate date, AppSettings settings) {
         return date.format(DateTimeFormatter.ofPattern(settings.getDatePattern()));
     }
@@ -111,8 +121,28 @@ public final class SettingsManager {
     public static String getCurrencyHint(AppSettings settings) {
         String currency = normalizeCurrency(settings != null ? settings.getCurrencySymbol() : null);
         if ("USD".equals(currency)) {
-            return "Hiển thị theo USD, quy đổi từ dữ liệu gốc VND (1 USD = 25,000 VND).";
+            DecimalFormat rateFormat = new DecimalFormat("#,##0.##",
+                    DecimalFormatSymbols.getInstance(Locale.US));
+            return "Hiển thị theo USD, quy đổi từ dữ liệu gốc VND (1 USD = "
+                    + rateFormat.format(getUsdExchangeRate(settings)) + " VND).";
         }
         return "Hiển thị theo VND, cũng là đơn vị gốc lưu trong hệ thống.";
+    }
+
+    private static double parseExchangeRate(String value, double fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        try {
+            return validExchangeRate(Double.parseDouble(value.trim()));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static double validExchangeRate(double value) {
+        return Double.isFinite(value) && value > 0
+                ? value
+                : AppSettings.DEFAULT_USD_EXCHANGE_RATE;
     }
 }

@@ -37,6 +37,8 @@ import DAO.UserDAO;
 import DAO.CategoryDAO;
 import model.User;
 import model.Category;
+import model.AppSettings;
+import util.SettingsManager;
 import util.UserSession;
 
 public class AdminView extends JFrame {
@@ -227,7 +229,9 @@ public class AdminView extends JFrame {
         gbc.gridy = 1;
         pnlEast.add(new JLabel("Tỷ giá chuyển đổi (VND/USD):"), gbc);
 
-        txtExchangeRate = new JTextField("25000", 12);
+        AppSettings settings = SettingsManager.loadSettings();
+        txtExchangeRate = new JTextField(
+                String.format("%.0f", SettingsManager.getUsdExchangeRate(settings)), 12);
         txtExchangeRate.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         gbc.gridy = 2;
         pnlEast.add(txtExchangeRate, gbc);
@@ -494,11 +498,19 @@ public class AdminView extends JFrame {
         String rateText = txtExchangeRate.getText().trim();
         try {
             double rate = Double.parseDouble(rateText);
-            if (rate <= 0) {
+            if (!Double.isFinite(rate) || rate <= 0) {
                 JOptionPane.showMessageDialog(this, "Tỷ giá phải lớn hơn 0!", "Lỗi", JOptionPane.ERROR_MESSAGE);
                 return;
             }
-            JOptionPane.showMessageDialog(this, "Đã hệ thống hóa cập nhật tỷ giá mới: 1 USD = " + rate + " VND");
+            AppSettings settings = SettingsManager.loadSettings();
+            settings.setUsdExchangeRate(rate);
+            if (SettingsManager.saveSettings(settings)) {
+                txtExchangeRate.setText(String.format("%.0f", rate));
+                JOptionPane.showMessageDialog(this,
+                        "Đã cập nhật tỷ giá mới: 1 USD = " + String.format("%,.0f", rate) + " VND");
+            } else {
+                JOptionPane.showMessageDialog(this, "Không thể lưu tỷ giá!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(this, "Vui lòng nhập số hợp lệ!", "Lỗi", JOptionPane.ERROR_MESSAGE);
         }
